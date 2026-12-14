@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>OffDay V7 · Connection check</title><link rel="icon" href="images/favicon.png"><style>
+:root{font-family:system-ui,-apple-system,sans-serif;color:#173c3a;background:#eef5f2}*{box-sizing:border-box}body{margin:0;padding:24px;min-height:100dvh;display:grid;place-items:center}main{width:min(100%,480px);background:white;border:1px solid #dce9e4;border-radius:22px;padding:26px;box-shadow:0 18px 60px #173c3a12}header{display:flex;align-items:center;gap:12px}img{width:52px;height:52px;border-radius:12px}h1{font-size:24px;margin:0}h2{font-size:20px;margin:24px 0 8px}p{line-height:1.6;color:#536d68;font-size:14px}button,a{font:inherit}button{width:100%;border:0;padding:15px;background:#167d74;color:white;border-radius:12px;font-weight:700;cursor:pointer}button:disabled{opacity:.6}#result{margin:16px 0;background:#f1f5f3;border:1px solid #dce9e4;border-radius:12px;padding:15px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;font-size:14px}.small{font-size:12px;color:#667d77}a{color:#167d74}footer{border-top:1px solid #dce9e4;margin-top:22px;padding-top:14px;font-size:12px;color:#627873}.good{color:#0b695e!important}.bad{color:#a33838!important}</style></head><body><main><header><img src="images/logo.png" alt=""><div><h1>OffDay V7</h1><div class="small">Your time. Your way.</div></div></header><h2>API connection check</h2><p>Tests whether this GitHub page can read a JSON response from Google Apps Script, without redirecting your browser or accessing employee data.</p><button id="run">Test connection</button><div id="result" role="status" aria-live="polite">Ready to test.</div><p class="small">No login, passwords or database reads. The production V6.2 entry page remains unchanged.</p><a href="./">Return to current OffDay</a><footer>Powered by srApps365 · V7 staging</footer></main><script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbzChEDjYJckXHI3yj7QS4JxJc2lISb9FDiwk6kfq-8F7SeimKvBuVB1MGPdqrv0Mii-/exec';
+// Standalone V7 client. Tokens exist only in the current tab's JS memory.
+// Never use no-cors, JSONP, URL credentials, or automatic retries of writes.
+async function requestV7(op,payload={},sessionToken='') {
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),120000);
+  let response;
+  try {
+    response=await fetch(API_URL,{
+      method:'POST',mode:'cors',credentials:'omit',redirect:'follow',cache:'no-store',referrerPolicy:'no-referrer',
+      headers:{'Content-Type':'text/plain;charset=UTF-8'},
+      body:JSON.stringify({version:7,op,token:sessionToken,payload}),signal:controller.signal
+    });
+    if(!response.ok)throw Error('HTTP '+response.status);
+    const result=await response.json();
+    if(!result||result.service!=='offday-v7'||typeof result.ok!=='boolean')throw Error('Unexpected API response');
+    return result;
+  } catch(e) {
+    const safe='Cannot read the OffDay V7 API response. Check the deployment and cross-origin access.';
+    const mutation=!['ping','login','load','logout'].includes(op);
+    throw Error(safe+(mutation?' A change may have been saved; refresh before retrying.':''));
+  } finally {clearTimeout(timeout);}
+}
+
+const run=document.getElementById('run'),out=document.getElementById('result');run.onclick=async()=>{run.disabled=true;out.className='';out.textContent='Checking connection…';try{const r=await requestV7('ping');if(!r.ok||r.data?.version!==7)throw Error(r.error||'Unexpected V7 response.');out.className='good';out.textContent='SUCCESS: OffDay V7 API reached.\nBrowser URL unchanged.\nAuthenticated operations: '+(r.data.enabled?'enabled':'disabled (expected for initial testing)')+'\nNo spreadsheet data accessed.';}catch(e){out.className='bad';out.textContent='FAILED: '+e.message+'\nConfirm Code.gs is saved and the existing deployment is on a new version. If it persists, inspect the browser Network/Console for a CORS error.';}finally{run.disabled=false;}};
+</script></body></html>
